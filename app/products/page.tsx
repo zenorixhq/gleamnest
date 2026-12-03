@@ -20,52 +20,51 @@ const ITEMS_PER_ROW = 4;
 const ROWS_PER_BATCH = 3;
 const BATCH_SIZE = ITEMS_PER_ROW * ROWS_PER_BATCH; // 12 items (3 rows of 4 items)
 
+function normalizeCategorySlug(rawSlug: string): string {
+  const s = (rawSlug || "").toLowerCase().trim();
+  if (!s) return "";
+  if (s === "all") return "all";
+  if (s === "new-arrivals") return "new-arrivals";
+
+  // Check earrings BEFORE rings so "earrings" never matches "ring"
+  if (s === "earrings" || s.includes("earring") || s.includes("jhumka")) {
+    return "earrings";
+  }
+  if (s === "rings" || /\brings?\b/.test(s)) {
+    return "rings";
+  }
+  if (s === "bangles" || s === "bangles-kada" || s.includes("bangle") || s.includes("kada")) {
+    return "bangles-kada";
+  }
+  if (s === "necklaces" || s === "necklaces-and-chains" || s.includes("necklace") || s.includes("chain")) {
+    if (!s.includes("hand-chain") && !s.includes("hip-chain")) {
+      return "necklaces-and-chains";
+    }
+  }
+  if (s === "pendants" || s === "charms" || s.includes("pendant") || s.includes("charm")) {
+    return "charms";
+  }
+  if (s === "hand-chains" || s === "hip-chains" || s.includes("hip") || s.includes("hand-chain")) {
+    return "hip-chains";
+  }
+  if (s === "bracelets" || s.includes("bracelet")) {
+    return "bracelets";
+  }
+  if (s === "watches" || s.includes("watch")) {
+    return "watches";
+  }
+  if (s === "anklets" || s.includes("anklet")) {
+    return "anklets";
+  }
+  if (s === "kids-collection" || s.includes("kid") || s.includes("baby")) {
+    return "kids-collection";
+  }
+  return s;
+}
+
 function isCategorySlugMatch(catSlug: string, targetSlug: string): boolean {
   if (!catSlug || !targetSlug) return false;
-  const a = catSlug.toLowerCase().trim();
-  const b = targetSlug.toLowerCase().trim();
-  if (a === b) return true;
-  if (
-    (a === "bangles" || a === "bangles-kada" || a.includes("bangle")) &&
-    (b === "bangles" || b === "bangles-kada" || b.includes("bangle"))
-  ) return true;
-  if (
-    (a === "necklaces" || a === "necklaces-and-chains" || a.includes("necklace") || a.includes("chain")) &&
-    (b === "necklaces" || b === "necklaces-and-chains" || b.includes("necklace") || b.includes("chain"))
-  ) return true;
-  if (
-    (a === "pendants" || a === "charms" || a.includes("pendant") || a.includes("charm")) &&
-    (b === "pendants" || b === "charms" || b.includes("pendant") || b.includes("charm"))
-  ) return true;
-  if (
-    (a === "hand-chains" || a === "hip-chains" || a.includes("hip")) &&
-    (b === "hand-chains" || b === "hip-chains" || b.includes("hip"))
-  ) return true;
-  if (
-    (a === "rings" || a.includes("ring")) &&
-    (b === "rings" || b.includes("ring"))
-  ) return true;
-  if (
-    (a === "earrings" || a.includes("earring") || a.includes("jhumka")) &&
-    (b === "earrings" || b.includes("earring") || b.includes("jhumka"))
-  ) return true;
-  if (
-    (a === "bracelets" || a.includes("bracelet")) &&
-    (b === "bracelets" || b.includes("bracelet"))
-  ) return true;
-  if (
-    (a === "watches" || a.includes("watch")) &&
-    (b === "watches" || b.includes("watch"))
-  ) return true;
-  if (
-    (a === "anklets" || a.includes("anklet")) &&
-    (b === "anklets" || b.includes("anklet"))
-  ) return true;
-  if (
-    (a === "kids-collection" || a.includes("kid") || a.includes("baby")) &&
-    (b === "kids-collection" || b.includes("kid") || b.includes("baby"))
-  ) return true;
-  return false;
+  return normalizeCategorySlug(catSlug) === normalizeCategorySlug(targetSlug);
 }
 
 function matchesCategory(
@@ -76,42 +75,7 @@ function matchesCategory(
   if (targetSlug === "new-arrivals") {
     return Boolean(product.isNewArrival || product.category === "new-arrivals");
   }
-  const pCat = (product.category || "").trim().toLowerCase();
-  const tSlug = (targetSlug || "").trim().toLowerCase();
-
-  if (pCat === tSlug) return true;
-
-  if (tSlug === "bangles" || tSlug === "bangles-kada" || tSlug.includes("bangle")) {
-    return pCat === "bangles" || pCat === "bangles-kada" || pCat.includes("bangle") || pCat.includes("kada");
-  }
-  if (tSlug === "necklaces" || tSlug === "necklaces-and-chains" || tSlug.includes("necklace")) {
-    return pCat === "necklaces" || pCat === "necklaces-and-chains" || pCat.includes("necklace") || pCat.includes("chain");
-  }
-  if (tSlug === "bracelets" || tSlug.includes("bracelet")) {
-    return pCat === "bracelets" || pCat.includes("bracelet");
-  }
-  if (tSlug === "pendants" || tSlug === "charms" || tSlug.includes("pendant") || tSlug.includes("charm")) {
-    return pCat === "pendants" || pCat === "charms" || pCat.includes("pendant") || pCat.includes("charm");
-  }
-  if (tSlug === "watches" || tSlug.includes("watch")) {
-    return pCat === "watches" || pCat.includes("watch");
-  }
-  if (tSlug === "rings" || tSlug.includes("ring")) {
-    return pCat === "rings" || pCat.includes("ring");
-  }
-  if (tSlug === "hand-chains" || tSlug === "hip-chains" || tSlug.includes("hip")) {
-    return pCat === "hand-chains" || pCat === "hip-chains" || pCat.includes("hand-chain") || pCat.includes("hip");
-  }
-  if (tSlug === "anklets" || tSlug.includes("anklet")) {
-    return pCat === "anklets" || pCat.includes("anklet");
-  }
-  if (tSlug === "earrings" || tSlug.includes("earring")) {
-    return pCat === "earrings" || pCat.includes("earring") || pCat.includes("jhumka");
-  }
-  if (tSlug === "kids-collection" || tSlug.includes("kid")) {
-    return pCat.includes("kid") || pCat.includes("baby");
-  }
-  return pCat === tSlug || pCat.includes(tSlug) || tSlug.includes(pCat);
+  return normalizeCategorySlug(product.category) === normalizeCategorySlug(targetSlug);
 }
 
 function ProductCatalogContent() {
