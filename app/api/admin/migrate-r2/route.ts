@@ -104,26 +104,10 @@ export async function POST() {
       }
     }
 
-    const categories = await prisma.category.findMany();
-    let updatedCategories = 0;
-
-    for (const cat of categories) {
-      if (!cat.image) continue;
-      const migrated = await migrateUrl(cat.image);
-      if (migrated !== cat.image) {
-        await prisma.category.update({
-          where: { id: cat.id },
-          data: { image: migrated },
-        });
-        updatedCategories++;
-      }
-    }
-
     return NextResponse.json({
       success: true,
       migratedFiles: urlCache.size,
       updatedProducts,
-      updatedCategories,
       skipped,
     });
   } catch (err: any) {
