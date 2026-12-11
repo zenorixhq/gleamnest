@@ -36,7 +36,7 @@ export async function POST() {
     const urlCache = new Map<string, string>();
     let skipped = 0;
 
-    async function migrateUrl(url: string): Promise<string> {
+    const migrateUrl = async (url: string): Promise<string> => {
       if (!url || !url.includes(".public.blob.vercel-storage.com")) {
         return url;
       }
