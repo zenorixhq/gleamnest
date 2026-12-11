@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { put } from "@vercel/blob";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,57 @@ export async function POST(req: Request) {
     const ext = path.extname(originalName).toLowerCase() || (safeFolder === "videos" ? ".mp4" : ".jpg");
     const cleanBase = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
     const fileName = `${cleanBase}-${Date.now()}${ext}`;
+
+    // 0. If Cloudflare R2 is configured (zero egress fees, 10GB free)
+    if (
+      process.env.R2_ACCOUNT_ID &&
+      process.env.R2_ACCESS_KEY_ID &&
+      process.env.R2_SECRET_ACCESS_KEY &&
+      process.env.R2_BUCKET_NAME &&
+      process.env.R2_PUBLIC_URL
+    ) {
+      try {
+        const s3 = new S3Client({
+          region: "auto",
+          endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+          credentials: {
+            accessKeyId: process.env.R2_ACCESS_KEY_ID,
+            secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+          },
+        });
+
+        const key = `uploads/${safeFolder}/${fileName}`;
+        const bytes = await file.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+
+        await s3.send(
+          new PutObjectCommand({
+            Bucket: process.env.R2_BUCKET_NAME,
+            Key: key,
+            Body: buffer,
+            ContentType: file.type || "application/octet-stream",
+          })
+        );
+
+        const publicBase = process.env.R2_PUBLIC_URL.replace(/\/+$/, "");
+        return NextResponse.json(
+          {
+            success: true,
+            url: `${publicBase}/${key}`,
+            fileName,
+            size: file.size,
+            provider: "cloudflare-r2",
+          },
+          {
+            headers: {
+              "Cache-Control": "no-cache, no-store, must-revalidate",
+            },
+          }
+        );
+      } catch (r2Err: any) {
+        console.error("Cloudflare R2 upload failed, falling back:", r2Err);
+      }
+    }
 
     // 1. If Vercel Blob is configured (via BLOB_READ_WRITE_TOKEN env variable)
     if (process.env.BLOB_READ_WRITE_TOKEN) {
