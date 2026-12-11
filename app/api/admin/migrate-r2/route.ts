@@ -78,11 +78,18 @@ export async function POST() {
     let updatedProducts = 0;
 
     for (const product of products) {
-      if (!Array.isArray(product.images) || product.images.length === 0) continue;
+      let parsedImages: string[] = [];
+      try {
+        parsedImages = typeof product.images === "string" ? JSON.parse(product.images) : [];
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(parsedImages) || parsedImages.length === 0) continue;
+
       const newImages: string[] = [];
       let changed = false;
 
-      for (const img of product.images) {
+      for (const img of parsedImages) {
         const migrated = await migrateUrl(img);
         if (migrated !== img) changed = true;
         newImages.push(migrated);
@@ -91,7 +98,7 @@ export async function POST() {
       if (changed) {
         await prisma.product.update({
           where: { id: product.id },
-          data: { images: newImages },
+          data: { images: JSON.stringify(newImages) },
         });
         updatedProducts++;
       }
