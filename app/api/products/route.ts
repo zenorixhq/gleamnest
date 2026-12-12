@@ -63,13 +63,23 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Query Neon PostgreSQL database
-    const dbProducts = await prisma.product.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+    // 2. Query Neon PostgreSQL database (with 1 retry for Neon cold-start wakeups)
+    let dbProducts;
+    try {
+      dbProducts = await prisma.product.findMany({
+        orderBy: { createdAt: "desc" },
+      });
+    } catch (firstErr) {
+      await new Promise((r) => setTimeout(r, 400));
+      dbProducts = await prisma.product.findMany({
+        orderBy: { createdAt: "desc" },
+      });
+    }
 
     if (dbProducts.length === 0) {
-      return NextResponse.json(fallbackProducts, { headers: CACHE_HEADERS });
+      return NextResponse.json(fallbackProducts, {
+        headers: { "Cache-Control": "no-store" },
+      });
     }
 
     // Format DB products into application Product interface
@@ -78,7 +88,15 @@ export async function GET(req: Request) {
     return NextResponse.json(formatted, { headers: CACHE_HEADERS });
   } catch (err) {
     console.error("GET /api/products error:", err);
-    return NextResponse.json(fallbackProducts, { headers: CACHE_HEADERS });
+    const staleMemory = getCachedProducts();
+    if (staleMemory && staleMemory.length > 0) {
+      return NextResponse.json(staleMemory, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    return NextResponse.json(fallbackProducts, {
+      headers: { "Cache-Control": "no-store" },
+    });
   }
 }
 
