@@ -27,12 +27,74 @@ function SuccessContent() {
     const savedMsg = sessionStorage.getItem("gleamnest_last_order_msg");
     if (savedMsg) {
       setOrderMessage(savedMsg);
-    } else {
-      setOrderMessage(
-        `Hi GleamNest! ✨ I just completed my order #${orderNumber} on your website for ${displayTotal}. Please share your official UPI QR code so I can complete payment and confirm shipping! 💖`
-      );
+      return;
     }
-  }, [orderNumber, displayTotal]);
+
+    const fallbackMsg = `Hi GleamNest! ✨ I just completed my order #${orderNumber} on your website for ${displayTotal}. Please share your official UPI QR code so I can complete payment and confirm shipping! 💖`;
+    setOrderMessage(fallbackMsg);
+
+    // Fetch full order details from /api/orders if sessionStorage was unavailable
+    fetch("/api/orders")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((orders) => {
+        if (!Array.isArray(orders)) return;
+        const match = orders.find((o: any) => o.orderNumber === orderNumber);
+        if (!match) return;
+
+        let items: any[] = [];
+        try {
+          items = typeof match.itemsJson === "string" ? JSON.parse(match.itemsJson) : match.items || [];
+        } catch {
+          items = [];
+        }
+
+        const isQatar = match.currency === "QAR" || String(rawTotal).startsWith("QAR");
+        const sym = isQatar ? "QAR " : "₹";
+        const itemLines = items
+          .map(
+            (item: any, idx: number) =>
+              `*${idx + 1}. ${item.title || "Item"}*${item.selectedSize ? ` (${item.selectedSize})` : ""}\n   • Qty: ${item.quantity || 1}  |  ${sym}${((item.price || 0) * (item.quantity || 1)).toFixed(isQatar ? 2 : 0)}`
+          )
+          .join("\n");
+
+        const fullMsg = `━━━━━━━━━━━━━━━━━━━━━
+✨ *G L E A M N E S T* ✨
+_Everyday Anti-Tarnish & Waterproof Jewelry_
+━━━━━━━━━━━━━━━━━━━━━
+
+🛍️ *NEW ORDER CONFIRMATION*
+• *Order Ref:* #${match.orderNumber}
+
+━━━━━━━━━━━━━━━━━━━━━
+👤 *CUSTOMER DETAILS*
+━━━━━━━━━━━━━━━━━━━━━
+• *Name:* ${match.customerName || "Customer"}
+• *WhatsApp:* ${match.customerPhone || phone || "N/A"}
+• *Shipping Address:*
+  ${match.shippingAddress || "N/A"}
+
+━━━━━━━━━━━━━━━━━━━━━
+💍 *ITEMS ORDERED (${items.length})*
+━━━━━━━━━━━━━━━━━━━━━
+${itemLines || "• See order details in Admin"}
+
+━━━━━━━━━━━━━━━━━━━━━
+💳 *PAYMENT SUMMARY*
+━━━━━━━━━━━━━━━━━━━━━
+✨ *TOTAL AMOUNT PAYABLE:* *${displayTotal}*
+─────────────────────
+
+💬 *Hello GleamNest Team!*
+I have placed this order on your website.
+Please share your *UPI QR Code / Payment details (GPay / PhonePe / Paytm)* so I can complete payment and confirm shipping! 💖
+━━━━━━━━━━━━━━━━━━━━━`;
+
+        setOrderMessage(fullMsg);
+      })
+      .catch(() => {
+        // Keep fallbackMsg on network error
+      });
+  }, [orderNumber, displayTotal, rawTotal, phone]);
 
   const encodedMessage = encodeURIComponent(
     orderMessage ||
