@@ -922,7 +922,7 @@ ${greetingMessage}
         <div className="flex-1 min-w-0 pr-1">
           <p className="text-xs font-bold text-foreground truncate">{product.title}</p>
           <p className="text-sm font-black text-primary">
-            {formatPrice(product.salePrice || product.price, selectedCurrency)}
+            {formatPrice(effectivePrice, selectedCurrency)}
           </p>
         </div>
         {(() => {
